@@ -13,7 +13,7 @@ import {
   updatePublicWarnings,
   readLimit
 } from './ui.js'
-import { rpc, savedSave, savedDelete } from './bridge.js'
+import { rpc, savedSave, savedDelete, discoveryPublish } from './bridge.js'
 import { genKey, refreshSaved } from './saved.js'
 import { addRecent } from './recent.js'
 import { humanError } from './errors.js'
@@ -65,6 +65,14 @@ export async function startShare(event) {
     )
     toast(isPerm ? 'Permanent sharing started 🔒' : 'Sharing started 🎉')
     addRecent(session.url)
+    // Advertise it on the LAN so another instance lists it without a key.
+    // Best-effort: no avahi (Windows, a stripped Linux) must not fail the share.
+    discoveryPublish(
+      tunnel ? tunnel.name : 'holesail share',
+      session.port,
+      session.url,
+      session.secure !== false
+    ).catch(() => {})
     if (tunnel) {
       await refreshSaved()
       log(
@@ -111,13 +119,17 @@ export async function startFilemanagerShare(event) {
     }
     log(`Sharing broad path "${path}" (user confirmed)`, 'warn')
   }
-  const isPerm = $('#fm-perm').checked
+  const lanOnly = $('#fm-lan-only').checked
+  // A LAN-only share has no key, so "permanent" (which restarts a keyed
+  // tunnel) does not apply to it.
+  const isPerm = !lanOnly && $('#fm-perm').checked
   const key = $('#fm-key').value.trim() || undefined
   const params = {
     path,
     secure: $('#fm-secure').checked,
     limit: readLimit('#fm-limit'),
-    key
+    key,
+    lanOnly: lanOnly || undefined
   }
   setBusy(button, true)
   let tunnel = null // hoisted so the catch can roll back a persisted-but-failed save
@@ -151,9 +163,12 @@ export async function startFilemanagerShare(event) {
     const where = wildcard
       ? `${state.lanIp || session.host}:${session.port} on the LAN`
       : `${session.host}:${session.port}`
-    log(`File manager sharing ${path} (${where})`, 'ok')
-    toast('Folder shared 📁')
-    addRecent(session.url)
+    log(
+      `File manager sharing ${path} (${where}${lanOnly ? ', LAN only' : ''})`,
+      'ok'
+    )
+    toast(lanOnly ? 'Shared on the LAN 📁' : 'Folder shared 📁')
+    if (session.url) addRecent(session.url)
     $('#fm-path').value = ''
     if (tunnel) {
       // The record was written BEFORE this session existed, so it could not

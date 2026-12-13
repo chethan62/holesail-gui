@@ -119,3 +119,23 @@ export async function onEvent(callback) {
     callback(event.payload)
   )
 }
+
+/* LAN discovery ("Nearby"). The host runs avahi-browse/avahi-publish-service —
+   the worker cannot, it has no child_process under Bare. */
+export async function discoveryStart() {
+  return await invokeWrapped('discovery_start')
+}
+export async function discoveryStop() {
+  return await window.__TAURI__.core.invoke('discovery_stop')
+}
+export async function discoveryPublish(name, port, key, secure) {
+  return await invokeWrapped('discovery_publish', { name, port, key, secure })
+}
+export async function discoveryUnpublish() {
+  return await window.__TAURI__.core.invoke('discovery_unpublish')
+}
+export async function onDiscovery(callback) {
+  return await window.__TAURI__.event.listen('discovery:update', (event) =>
+    callback(event.payload)
+  )
+}

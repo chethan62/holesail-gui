@@ -24,6 +24,7 @@
  */
 
 mod commands;
+mod discovery;
 mod recent;
 mod rpc;
 mod saved;
@@ -88,6 +89,7 @@ pub fn run() {
         .manage(PendingState(Mutex::new(HashMap::new())))
         .manage(DiagState(Mutex::new(WorkerDiag::default())))
         .manage(PendingDeepLinks(Mutex::new(Vec::new())))
+        .manage(discovery::Discovery::default())
         .on_window_event(tray::handle_window_event)
         .setup(|app| {
             app.manage(WorkerState(Mutex::new(None)));
@@ -177,7 +179,11 @@ pub fn run() {
             saved::saved_import,
             recent::recent_list,
             recent::recent_add,
-            recent::recent_clear
+            recent::recent_clear,
+            discovery::discovery_start,
+            discovery::discovery_stop,
+            discovery::discovery_publish,
+            discovery::discovery_unpublish
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

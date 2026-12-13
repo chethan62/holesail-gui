@@ -971,6 +971,30 @@ button.primary:disabled {
   display: grid;
   gap: 8px;
 }
+.nearby {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.nearby-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.nearby-name {
+  font-weight: 700;
+  font-size: 14px;
+  flex: 1;
+}
+.nearby-key {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
 .saved-item .saved-head {
   display: flex;
   align-items: center;

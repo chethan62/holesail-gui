@@ -236,6 +236,12 @@
             <input id="fm-secure" type="checkbox" checked />
             <span class="check-text">Private link (encrypted)</span>
           </label>
+          <label class="check">
+            <input id="fm-lan-only" type="checkbox" />
+            <span class="check-text"
+              >LAN only — no key, no internet, same WiFi only</span
+            >
+          </label>
           <div class="full warn-banner" id="fm-public-warn" hidden>
             <span aria-hidden="true">⚠️</span>
             <strong>Public mode — no encryption.</strong> Anyone with the key
@@ -371,6 +377,11 @@
             </button>
           </div>
         </form>
+        <h3>Nearby</h3>
+        <p class="hint">
+          Shares advertised on this network (mDNS) — no key to type or paste.
+        </p>
+        <div id="nearby" class="nearby"></div>
       </section>
 
       <section id="panel-saved" class="panel">

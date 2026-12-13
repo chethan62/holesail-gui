@@ -172,19 +172,41 @@ async function startFilemanager(params) {
   })
   await fileServer.ready()
   const fsInfo = fileServer.info
-  const hs = new Engine({
-    server: true,
-    port: Number(fsInfo.port) || port,
-    host: dialHost,
-    secure: params.secure !== false, // private by default
-    key: params.key || undefined,
-    udp: false // filemanager can't use UDP (CLI validateInput)
-  })
-  await hs.ready()
+  // LAN-only: the share is reachable on the local network and nowhere else.
+  // No DHT node, no key, no tunnel — the same file server, the same random
+  // password. This is the one LAN shape that keeps the app's promise (no
+  // root, no virtual interface): plain HTTP on the WiFi.
+  const lanOnly = params.lanOnly === true
+  const hs = lanOnly
+    ? null
+    : new Engine({
+        server: true,
+        port: Number(fsInfo.port) || port,
+        host: dialHost,
+        secure: params.secure !== false, // private by default
+        key: params.key || undefined,
+        udp: false // filemanager can't use UDP (CLI validateInput)
+      })
+  if (hs) await hs.ready()
   const id = nextSessionId()
   const session = {
-    ...recordFromHs(hs, id),
+    ...(hs
+      ? recordFromHs(hs, id)
+      : {
+          id,
+          type: 'server',
+          protocol: 'tcp',
+          secure: true,
+          port: Number(fsInfo.port) || port,
+          host: dialHost,
+          url: null,
+          key: null,
+          publicKey: null,
+          state: 'running',
+          stats: { bytesUp: 0, bytesDown: 0 }
+        }),
     type: 'filemanager',
+    lanOnly,
     dir: resolved,
     // Where the file server is really bound. The record's own `host` is the
     // loopback side the tunnel dials, which is not where a peer reaches it, so
@@ -196,7 +218,7 @@ async function startFilemanager(params) {
   }
   const entry = { hs, fileServer, ...session, limit }
   sessions.set(id, entry)
-  hs.sessionId = id
+  if (hs) hs.sessionId = id
   wireSessionStats(entry)
   // always: a session with no cap of its own still needs a ticker to
   // drain under the global one (the ticker self-terminates otherwise)
@@ -270,7 +292,8 @@ async function stopSession(id) {
   // event lands after the card is gone (the renderer deletes on 'stopped')
   clearStatsEmit(id)
   stopLimitTicker(entry)
-  await entry.hs.close()
+  // a LAN-only share has no engine — the file server is the whole session
+  if (entry.hs) await entry.hs.close()
   // filemanager sessions own a file server next to the tunnel
   if (entry.fileServer) {
     try {
@@ -285,6 +308,9 @@ async function stopSession(id) {
 async function pauseSession(id) {
   const entry = sessions.get(id)
   if (!entry) throw new Error(`No session with id ${id}`)
+  // Nothing to suspend: a LAN-only share has no tunnel, and claiming "paused"
+  // while the file server keeps answering would be a lie.
+  if (!entry.hs) throw new Error('This share is LAN-only: stop it instead')
   await entry.hs.pause()
   entry.state = 'paused'
   emitSession({ id, state: 'paused' })
@@ -294,6 +320,7 @@ async function pauseSession(id) {
 async function resumeSession(id) {
   const entry = sessions.get(id)
   if (!entry) throw new Error(`No session with id ${id}`)
+  if (!entry.hs) throw new Error('This share is LAN-only: stop it instead')
   await entry.hs.resume()
   entry.state = 'running'
   emitSession({ id, state: 'running' })

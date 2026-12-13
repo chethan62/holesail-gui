@@ -16,7 +16,7 @@ import {
   fmtDuration,
   switchTab
 } from './ui.js'
-import { rpc } from './bridge.js'
+import { rpc, discoveryUnpublish } from './bridge.js'
 import { reconnectSession } from './reconnect.js'
 import { withCredentials } from './invite.js'
 
@@ -255,7 +255,10 @@ function renderSession(container, s) {
 
   // body: QR (servers only) + url + meta
   const body = el('div', 'card-body')
-  if (s.type === 'server' || s.type === 'filemanager') {
+  // A LAN-only share has no key to encode or hand out — the card shows the
+  // LAN address instead (below), so the QR and the invite row are skipped.
+  const lanOnly = s.lanOnly === true
+  if (!lanOnly && (s.type === 'server' || s.type === 'filemanager')) {
     const qrBox = el('div', 'qr')
     if (s.secure && !state.revealed.has(s.id)) {
       qrBox.append(
@@ -282,45 +285,47 @@ function renderSession(container, s) {
   }
 
   const urlCol = el('div', 'url-col')
-  const urlRow = el('div', 'url-row')
-  urlRow.append(el('code', '', '', displayUrl))
-  if (s.secure) {
-    // Icon-only, so the accessible NAME is the whole button: this used to be
-    // the '👁' glyph, which AT-SPI reported verbatim (junk to a screen reader)
-    // and which tofus when the emoji font is missing. Inline SVG has no font
-    // dependency, and the label says what the click does, not what it looks
-    // like.
-    const revealed = state.revealed.has(s.id)
-    const eye = el('button', 'eye-btn')
-    eye.type = 'button'
-    // Static literal SVG, no interpolation — no untrusted value can reach it
-    // (flagged once by the XSS scanner; user data in this file always goes
-    // through textContent, per the note in ui.js).
-    eye.innerHTML =
-      '<svg viewBox="0 0 16 16" aria-hidden="true">' +
-      '<path d="M1.5 8s2.4-4.2 6.5-4.2S14.5 8 14.5 8s-2.4 4.2-6.5 4.2S1.5 8 1.5 8Z"/>' +
-      '<circle cx="8" cy="8" r="1.9"/></svg>'
-    const eyeLabel = revealed
-      ? 'Hide the connection string'
-      : 'Show the connection string'
-    eye.setAttribute('aria-label', eyeLabel)
-    eye.title = eyeLabel
-    eye.addEventListener('click', toggleReveal) // the same path as the QR button
-    urlRow.append(eye)
-  }
-  const copy = el('button', 'copy', '', 'Copy invite link')
-  copy.title = 'Copy the invite link — send it to whoever needs access'
-  copy.addEventListener('click', () => copyText(inviteUrl()))
-  urlRow.append(copy)
-  urlCol.append(urlRow)
-  urlCol.append(
-    el(
-      'p',
-      'hint',
-      '',
-      'Send this link to whoever needs access, then stop the tunnel here when done.'
+  if (!lanOnly) {
+    const urlRow = el('div', 'url-row')
+    urlRow.append(el('code', '', '', displayUrl))
+    if (s.secure) {
+      // Icon-only, so the accessible NAME is the whole button: this used to be
+      // the '👁' glyph, which AT-SPI reported verbatim (junk to a screen reader)
+      // and which tofus when the emoji font is missing. Inline SVG has no font
+      // dependency, and the label says what the click does, not what it looks
+      // like.
+      const revealed = state.revealed.has(s.id)
+      const eye = el('button', 'eye-btn')
+      eye.type = 'button'
+      // Static literal SVG, no interpolation — no untrusted value can reach it
+      // (flagged once by the XSS scanner; user data in this file always goes
+      // through textContent, per the note in ui.js).
+      eye.innerHTML =
+        '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+        '<path d="M1.5 8s2.4-4.2 6.5-4.2S14.5 8 14.5 8s-2.4 4.2-6.5 4.2S1.5 8 1.5 8Z"/>' +
+        '<circle cx="8" cy="8" r="1.9"/></svg>'
+      const eyeLabel = revealed
+        ? 'Hide the connection string'
+        : 'Show the connection string'
+      eye.setAttribute('aria-label', eyeLabel)
+      eye.title = eyeLabel
+      eye.addEventListener('click', toggleReveal) // the same path as the QR button
+      urlRow.append(eye)
+    }
+    const copy = el('button', 'copy', '', 'Copy invite link')
+    copy.title = 'Copy the invite link — send it to whoever needs access'
+    copy.addEventListener('click', () => copyText(inviteUrl()))
+    urlRow.append(copy)
+    urlCol.append(urlRow)
+    urlCol.append(
+      el(
+        'p',
+        'hint',
+        '',
+        'Send this link to whoever needs access, then stop the tunnel here when done.'
+      )
     )
-  )
+  }
 
   // filemanager sessions: show the shared directory + auth credentials
   // (the file server defaults to Basic auth admin/admin — the owner needs both
@@ -482,12 +487,16 @@ function renderSession(container, s) {
   stop.addEventListener('click', async () => {
     try {
       await rpc('session:stop', { id: s.id })
+      // The advertised record must not outlive the share it points at.
+      if (s.type === 'server') discoveryUnpublish().catch(() => {})
       toast(s.type === 'server' ? 'Sharing stopped' : 'Disconnected')
     } catch (err) {
       toast(err.message, true)
     }
   })
-  actions.append(pause, stop)
+  // A LAN-only share has no tunnel to suspend, so it gets Stop alone.
+  if (lanOnly) actions.append(stop)
+  else actions.append(pause, stop)
   card.append(actions)
 
   container.append(card)

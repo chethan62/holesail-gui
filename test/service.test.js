@@ -373,6 +373,59 @@ async function main() {
       'filemanager session stopped cleanly'
     )
 
+    section('10b) a LAN-only share never touches the DHT')
+    const lanDir = fs.mkdtempSync(path.join(os.tmpdir(), 'holesail-lan-'))
+    fs.writeFileSync(path.join(lanDir, 'lan.txt'), 'lan only payload')
+    const lanShare = await rpc(
+      'filemanager:start',
+      { path: lanDir, lanOnly: true },
+      30000
+    )
+    assert(lanShare.lanOnly === true, 'the session is marked LAN-only')
+    assert(lanShare.url === null, 'no hs:// url is minted')
+    assert(lanShare.key === null, 'no key is minted')
+    // Same file server, same random password — only the tunnel is absent.
+    const lanBody = await new Promise((resolve, reject) => {
+      http
+        .get(
+          {
+            host: '127.0.0.1',
+            port: lanShare.port,
+            path: '/lan.txt',
+            auth: `admin:${lanShare.fsPassword}`
+          },
+          (res) => {
+            let b = ''
+            res.on('data', (d) => (b += d))
+            res.on('end', () => resolve({ status: res.statusCode, body: b }))
+          }
+        )
+        .on('error', reject)
+    })
+    assert(
+      lanBody.status === 200,
+      `LAN-only share serves (got ${lanBody.status})`
+    )
+    assert(lanBody.body === 'lan only payload', 'and serves the right bytes')
+    // No tunnel means nothing to suspend — say so instead of reporting "paused"
+    // while the file server keeps answering.
+    let pauseErr = null
+    try {
+      await rpc('session:pause', { id: lanShare.id })
+    } catch (e) {
+      pauseErr = e
+    }
+    assert(
+      pauseErr && /LAN-only/.test(pauseErr.message),
+      'pause is refused with a reason'
+    )
+    await rpc('session:stop', { id: lanShare.id })
+    const lanAfter = await rpc('sessions:list', {})
+    assert(
+      !lanAfter.some((s) => s.id === lanShare.id),
+      'LAN-only share stopped cleanly'
+    )
+
     section('11) filemanager:start rejects missing / non-directory paths')
     const missingDir = path.join(
       os.tmpdir(),

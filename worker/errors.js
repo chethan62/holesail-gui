@@ -58,7 +58,7 @@ function onAsyncError(kind, err) {
       error: String((err && err.message) || err)
     })
     sendEvent('session:update', { id: session.id, state: 'stopped' })
-    session.hs.close().catch(() => {})
+    if (session.hs) session.hs.close().catch(() => {})
     return
   }
   // unattributable error: the process may be in a broken state; report and

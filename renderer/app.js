@@ -17,6 +17,7 @@ import {
 } from './bridge.js'
 import { initTheme } from './theme.js'
 import { initRecent, renderRecent } from './recent.js'
+import { initNearby } from './nearby.js'
 import { checkForUpdate } from './updater.js'
 import { renderSessions, updateUptimeNote } from './sessions.js'
 import {
@@ -122,6 +123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindShortcuts()
   initTheme()
   initRecent()
+  initNearby()
   checkForUpdate()
   // identify the installed build (version + git hash embedded at compile
   // time) — lets anyone tell two otherwise-identical builds apart; the
