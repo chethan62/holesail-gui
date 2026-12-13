@@ -101,7 +101,10 @@ pub fn discovery_start(app: AppHandle, state: State<Discovery>) -> Result<(), St
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| format!("LAN discovery needs avahi-utils (avahi-browse): {e}"))?;
-    let stdout = child.stdout.take().ok_or("avahi-browse produced no stdout")?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or("avahi-browse produced no stdout")?;
     let handle = app.clone();
     std::thread::spawn(move || {
         let mut rows: BTreeMap<String, Nearby> = BTreeMap::new();
@@ -186,7 +189,10 @@ mod tests {
         let mut rows = BTreeMap::new();
         merge(&mut rows, parse_line(ROW).unwrap());
         merge(&mut rows, parse_line(&ROW.replace("wlan0", "lo")).unwrap());
-        merge(&mut rows, parse_line(&ROW.replace("wlan0", "tailscale0")).unwrap());
+        merge(
+            &mut rows,
+            parse_line(&ROW.replace("wlan0", "tailscale0")).unwrap(),
+        );
         assert_eq!(rows.len(), 1, "three interfaces, one service");
         assert_eq!(rows["hs://s000abc123"].addrs.len(), 3);
     }
