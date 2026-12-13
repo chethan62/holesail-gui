@@ -141,10 +141,15 @@ def notices(report, version):
 
 
 def load_metadata(manifest):
+    # encoding, not just text=True: text=True decodes with the locale codec,
+    # which is cp1252 on Windows. cargo metadata emits UTF-8 (crate
+    # descriptions), so the reader thread died with UnicodeDecodeError and
+    # .stdout came back None -> "the JSON object must be str ... not NoneType".
     raw = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--manifest-path", manifest],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     ).stdout
     return json.loads(raw)
