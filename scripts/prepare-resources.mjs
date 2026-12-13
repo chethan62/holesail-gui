@@ -47,11 +47,12 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--bare') opt.bare = true
 }
 
-// Pinned; contains the prebuilt bin/bare. 1.40.0 is current and verified on
-// Linux (full bare suite). The floor is not ours to choose: `bare-type` (via
-// hyperdht -> sodium-universal) declares engines >=1.37.0, so 1.33.4 made
-// `npm run test:bare` die with UNSUPPORTED_ENGINE before any test ran.
-const BARE_RUNTIME_VERSION = '1.40.0'
+// Pinned; contains the prebuilt bin/bare. 1.33.4 is current and verified on
+// Linux (full bare suite) plus all CI platforms. Do NOT bump this to satisfy a
+// dependency's `engines` field: bare 1.37 replaced the addon ABI
+// (bare_addon_load_dynamic is gone), so every .bare addon in the payload stops
+// loading. Pin the dependency instead (see the overrides block below).
+const BARE_RUNTIME_VERSION = '1.33.4'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 // An absolute --out means it: path.join(root, '/tmp/x') silently nests the
@@ -101,7 +102,12 @@ writeFileSync(
         'bare-path': '^3.1.1',
         'bare-http1': '^4.6.2'
       },
-      overrides: { 'bare-dgram': '1.0.1' }
+      // bare-type 1.5.0+ declares engines bare >=1.37.0, and bare 1.37 changed
+      // the addon ABI (bare_addon_load_dynamic is gone; 1.40 exports 802
+      // symbols where 1.33.4 exported 76,844). Bumping the runtime is a
+      // migration, not a version bump, so hold the dependency at the last
+      // release that runs on 1.33.4 instead.
+      overrides: { 'bare-dgram': '1.0.1', 'bare-type': '1.4.0' }
     },
     null,
     2
