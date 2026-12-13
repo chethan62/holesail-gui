@@ -8,6 +8,8 @@
  *   - the right credentials → a listing that names the files
  *   - a file downloads byte-exact, ranges work (media seeking), HEAD works
  *   - '..' cannot escape the shared folder, however it is encoded
+ *   - a malformed escape is a 400 (not a dead worker); a zero-byte file is an
+ *     empty 200 (not a hang-up)
  *   - writes are refused: the share is read-only by design
  *   - failed passwords from a real client are throttled; loopback is exempt
  *     (the tunnel dials it, so every remote visitor shares that address)
@@ -426,6 +428,39 @@ function request(port, urlPath, opts = {}) {
   await check('404s a missing file', async () => {
     const res = await request(port, '/nope.txt')
     assert.strictEqual(res.status, 404)
+  })
+
+  await check('a malformed escape is a 400, not a dead worker', async () => {
+    // decodeURIComponent('/%') throws; uncaught inside the request listener
+    // that was an uncaughtException, and the worker exits — taking every
+    // tunnel with it. The share must answer and stay up.
+    const bad = await request(port, '/%')
+    assert.strictEqual(bad.status, 400, `expected 400, got ${bad.status}`)
+    const after = await request(port, '/hello.txt')
+    assert.strictEqual(after.status, 200, 'the server still serves afterwards')
+    assert.strictEqual(after.body.toString(), PAYLOAD)
+  })
+
+  await check('serves a zero-byte file as an empty 200', async () => {
+    // size 0 made end = -1, so createReadStream threw after the headers were
+    // sent and the client saw a socket hang-up instead of an empty file.
+    fs.writeFileSync(path.join(root, 'empty.txt'), '')
+    const res = await request(port, '/empty.txt')
+    assert.strictEqual(res.status, 200, `expected 200, got ${res.status}`)
+    assert.strictEqual(res.headers['content-length'], '0')
+    assert.strictEqual(res.body.length, 0)
+  })
+
+  await check('accepts the auth scheme in any case', async () => {
+    // RFC 7235: 'basic' and 'Basic' are the same scheme.
+    const res = await request(port, '/hello.txt', {
+      headers: {
+        authorization:
+          'basic ' + Buffer.from(`${USER}:${PASS}`).toString('base64')
+      },
+      auth: null
+    })
+    assert.strictEqual(res.status, 200, `expected 200, got ${res.status}`)
   })
 
   await check('names in the listing survive escaping', async () => {

@@ -209,7 +209,8 @@ class FileServer {
 
   authenticate(req) {
     const header = req.headers && req.headers.authorization
-    if (!header || !header.startsWith('Basic ')) return false
+    // RFC 7235: the scheme is case-insensitive, so 'basic ' is the same header.
+    if (!header || !/^basic /i.test(header)) return false
     let decoded
     try {
       decoded = Buffer.from(header.slice(6), 'base64').toString('utf-8')
@@ -257,7 +258,16 @@ class FileServer {
     // path outside the shared folder no matter how it is encoded. That filter
     // is string-level, so serve() also checks the resolved real path — a
     // symlink to /etc or $HOME names no '..' at all and would walk straight out.
-    const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
+    // A malformed escape ('/%') makes decodeURIComponent throw; uncaught, that
+    // kills the worker and every tunnel with it. It is a bad request, not a crash.
+    let urlPath
+    try {
+      urlPath = decodeURIComponent((req.url || '/').split('?')[0])
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('Bad request.')
+      return
+    }
     const parts = urlPath.split('/').filter((p) => p && p !== '.' && p !== '..')
     const rel = parts.join('/')
     const full = path.join(this.path, rel)
@@ -366,7 +376,8 @@ ${rows.length === 0 && !parent ? '<li><a href="#">(empty folder)</a></li>' : ''}
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': body.length,
-      'Cache-Control': 'no-store'
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
     })
     res.end(headOnly ? undefined : body)
   }
@@ -381,6 +392,10 @@ ${rows.length === 0 && !parent ? '<li><a href="#">(empty folder)</a></li>' : ''}
     const headers = {
       'Content-Type': type,
       'Accept-Ranges': 'bytes',
+      // The share serves user files inline, so a .html in the folder runs in
+      // this origin. nosniff stops a mislabelled file being sniffed into
+      // something executable.
+      'X-Content-Type-Options': 'nosniff',
       'Last-Modified': new Date(st.mtimeMs || st.mtime).toUTCString()
     }
     if (range) {
@@ -422,6 +437,10 @@ ${rows.length === 0 && !parent ? '<li><a href="#">(empty folder)</a></li>' : ''}
     headers['Content-Disposition'] = `inline; filename="${name}"`
     res.writeHead(status, headers)
     if (req.method === 'HEAD') return res.end()
+    // A zero-byte file has nothing to stream: createReadStream({start:0,end:-1})
+    // throws after the headers are already out, so the client saw a hang-up
+    // instead of an empty 200.
+    if (st.size === 0) return res.end()
     const stream = fs.createReadStream(full, { start, end })
     stream.on('error', () => res.destroy())
     stream.pipe(res)
