@@ -184,7 +184,13 @@ const walk = (dir) => {
             // node-ABI .node files from the kept platform dir too
             for (const f of readdirSync(path.join(full, platform))) {
               if (!f.endsWith('.bare')) {
-                rmSync(path.join(full, platform, f), { force: true })
+                // recursive: on darwin-arm64 bare-crypto ships its prebuild as
+                // a DIRECTORY named bare-crypto, and a plain rmSync on it dies
+                // with ERR_FS_EISDIR (macOS CI, 2026-12-13).
+                rmSync(path.join(full, platform, f), {
+                  recursive: true,
+                  force: true
+                })
               }
             }
           }

@@ -163,7 +163,7 @@ def report_and_exit(report, write_path=None, app_version="", verbose=True):
         for row in report["unknown"]:
             print("    " + row)
     if write_path:
-        Path(write_path).write_text(notices(report, app_version))
+        Path(write_path).write_text(notices(report, app_version), encoding="utf-8")
         print(f"wrote {write_path}")
     if report["strong"]:
         print("FAIL: a crate with strong copyleft is statically linked into the app")
@@ -244,12 +244,14 @@ def main(argv):
     if "--manifest" in argv:
         manifest = argv[argv.index("--manifest") + 1]
     if "--metadata" in argv:
-        crates = json.loads(Path(argv[argv.index("--metadata") + 1]).read_text())["packages"]
+        crates = json.loads(
+            Path(argv[argv.index("--metadata") + 1]).read_text(encoding="utf-8")
+        )["packages"]
     else:
         crates = load_metadata(manifest)["packages"]
     version = ""
     try:
-        version = json.loads(Path("package.json").read_text())["version"]
+        version = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"]
     except Exception:  # a fixture run may not have one
         pass
     return report_and_exit(audit(crates), write_path, version, verbose)
