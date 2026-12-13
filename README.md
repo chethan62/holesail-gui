@@ -484,6 +484,47 @@ arrives on the device — in both directions.
 
 ## Changelog
 
+<details id="v0.15.8" open>
+<summary><b>v0.15.8</b> — LAN-only shares, Nearby discovery, and two crashes a folder share could cause</summary>
+
+- **v0.15.7 was tagged but never released.** Its release job never ran, so
+  nothing reached users under that tag; the updater reads the published
+  release, and there was none. This release carries it — the Windows build,
+  `Reconnect`, and dead tunnels reporting instead of sitting on screen as
+  `running` — plus everything below.
+- **A folder share can now stay on the LAN.** `LAN only` on the Share-a-folder
+  tab starts the same read-only file server on `0.0.0.0` and never constructs
+  an engine: no DHT node, no key, no `hs://` link. The card shows the LAN
+  address, drops the QR and the invite row, and offers Stop alone — pause is
+  refused with a reason rather than reporting a state the server does not
+  honour. Same random per-share password as before.
+- **Nearby: shares on this WiFi, found without a key.** The Connect tab lists
+  what mDNS advertises on the local network, and a share publishes itself on
+  start and unpublishes on stop. Discovery runs in the host (`avahi-browse` /
+  `avahi-publish-service`), not the worker — the worker has no `child_process`
+  and Bare has none. No avahi (Windows, a stripped Linux) shows "LAN discovery
+  unavailable" and the manual `hs://` path is untouched.
+- **Two ways a folder share could take the whole app down.** A malformed
+  escape (`GET /%`) threw inside the request listener, which is an
+  unattributable `uncaughtException`: the worker exited and every tunnel with
+  it. A zero-byte file computed `end = -1`, so the stream threw after the
+  headers were out and the client saw a socket hang-up. Both answer properly
+  now (400 and an empty 200), and the share sends `nosniff`.
+- **Editing the UI no longer ships a stale binary.** `frontendDist` is baked in
+  at compile time and `build.rs` did not watch it, so a plain `cargo build`
+  after a renderer change served the old UI — measured: the binary was 16 s
+  older than `index.html`. `build.rs` now walks `renderer/` and emits
+  `rerun-if-changed` per file.
+- **The bare runtime cannot be bumped to satisfy a dependency.** `bare-type`
+  1.5+ demands bare >=1.37, and bare 1.37 replaced the addon ABI: 1.33.4
+  exports 76,844 dynamic symbols including `bare_addon_load_dynamic`, 1.40.0
+  exports 802 and that symbol is gone. The dependency is pinned instead.
+- **macOS and Windows packaging fixes.** A prune step called `rmSync` on what
+  is a directory on darwin-arm64 (`ERR_FS_EISDIR`), and the licence checker
+  decoded `cargo metadata` with the locale codec, which is cp1252 on Windows.
+
+</details>
+
 <details id="v0.15.7" open>
 <summary><b>v0.15.7</b> — the Windows build ships (v0.15.6's bundle failed to assemble)</summary>
 
