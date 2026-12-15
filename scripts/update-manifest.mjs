@@ -45,24 +45,28 @@ const files = readdirSync(dir).filter(
   (f) => !f.endsWith('.sig') && f !== 'latest.json'
 )
 
+// The updater looks up "{os}-{arch}" with arch in x86_64/aarch64/i686/armv7/
+// riscv64 (tauri-plugin-updater get_urls) — there is no "universal" key, so a
+// dmg must be labelled by its real arch. A universal dmg serves both arches.
 const platformFor = (name) => {
-  // exact arch-specific mac dmg first, then generics
-  if (/-aarch64\.dmg$/.test(name)) return 'darwin-aarch64'
-  if (/-x86_64\.dmg$/.test(name)) return 'darwin-x86_64'
-  if (name.endsWith('.dmg')) return 'darwin-universal'
-  if (/-aarch64\.AppImage$/.test(name)) return 'linux-aarch64'
-  if (name.endsWith('.AppImage')) return 'linux-x86_64'
-  if (name.endsWith('.msi')) return 'windows-x86_64'
-  return null
+  if (name.endsWith('.dmg')) {
+    if (name.includes('aarch64')) return ['darwin-aarch64']
+    if (name.includes('x86_64')) return ['darwin-x86_64']
+    return ['darwin-aarch64', 'darwin-x86_64']
+  }
+  if (name.endsWith('.AppImage'))
+    return [name.includes('aarch64') ? 'linux-aarch64' : 'linux-x86_64']
+  if (name.endsWith('.msi')) return ['windows-x86_64']
+  return []
 }
 
 const platformsObj = {}
 let signed = 0
 for (const f of files) {
-  const p = platformFor(f)
-  if (!p) continue
+  const ps = platformFor(f)
+  if (!ps.length) continue
   const abs = join(dir, f)
-  console.log(`signing ${f} -> ${p}`)
+  console.log(`signing ${f} -> ${ps.join(', ')}`)
   // The CLI's signer reads TAURI_SIGNING_PRIVATE_KEY from the env as an
   // inline --private-key — which CONFLICTS with -f/--private-key-path
   // (mutually exclusive args). CI exports that secret for the tauri-build
@@ -85,8 +89,19 @@ for (const f of files) {
   }
   const sig = m[1].trim()
   writeFileSync(join(dir, `${f}.sig`), `${sig}\n`)
-  platformsObj[p] = { signature: sig, url: `${baseUrl}/${f}` }
+  for (const p of ps)
+    platformsObj[p] = { signature: sig, url: `${baseUrl}/${f}` }
   signed++
+}
+
+// A key the client can never ask for is a silent "no update" — fail the release.
+const REQUESTABLE =
+  /^(darwin|linux|windows)-(x86_64|aarch64|i686|armv7|riscv64)$/
+for (const k of Object.keys(platformsObj)) {
+  if (!REQUESTABLE.test(k)) {
+    console.error(`unrequestable platform key: ${k}`)
+    process.exit(1)
+  }
 }
 
 if (signed === 0) {
