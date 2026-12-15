@@ -484,7 +484,22 @@ arrives on the device — in both directions.
 
 ## Changelog
 
-<details id="v0.15.8" open>
+<details id="v0.15.9" open>
+<summary><b>v0.15.9</b> — macOS updates work again</summary>
+
+- **The update manifest labelled the macOS build `darwin-universal`**, a key
+  the updater never asks for — it requests `{os}-{arch}`, and there is no
+  `universal` arch. macOS therefore saw no update at all, silently. The dmg is
+  now published as `darwin-aarch64`, and the release script refuses to write
+  any key a client cannot request.
+- **v0.15.8's published manifest was repaired in place**, so an existing
+  0.15.8 install can reach this release.
+- A test now runs the manifest script over the real asset names, so this
+  cannot regress quietly.
+
+</details>
+
+<details id="v0.15.8">
 <summary><b>v0.15.8</b> — LAN-only shares, Nearby discovery, and two crashes a folder share could cause</summary>
 
 - **v0.15.7 was tagged but never released.** Its release job never ran, so
