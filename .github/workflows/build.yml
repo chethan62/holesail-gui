@@ -999,3 +999,14 @@ jobs:
           gh release create "$GITHUB_REF_NAME" $FILES \
             --title "$GITHUB_REF_NAME" \
             --generate-notes
+      # The manifest is only a promise until an installed client can follow it:
+      # version, a platform key the updater actually asks for, asset URL, and
+      # the signature against the pubkey compiled into the app. A release that
+      # fails here is a release nobody can update from — fail the job.
+      - name: Verify the published release
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+          sleep 10 # let the freshly uploaded assets resolve
+          node scripts/verify-release.mjs "$GITHUB_REF_NAME"
