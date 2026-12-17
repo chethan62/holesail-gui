@@ -484,7 +484,20 @@ arrives on the device — in both directions.
 
 ## Changelog
 
-<details id="v0.15.9" open>
+<details id="v0.15.10" open>
+<summary><b>v0.15.10</b> — releases verify themselves before they count</summary>
+
+- **The release job now checks its own output.** After publishing, it installs
+  `minisign` and runs `scripts/verify-release.mjs` against the tag: manifest
+  version, a platform key the updater actually asks for, every asset URL
+  answering 200, and each signature verifying against the pubkey compiled into
+  the app. A release a client cannot follow fails the job instead of shipping
+  quietly — which is what `v0.15.8`'s `darwin-universal` did.
+- `npm run verify-release -- v0.15.10` does the same check by hand.
+
+</details>
+
+<details id="v0.15.9">
 <summary><b>v0.15.9</b> — macOS updates work again</summary>
 
 - **The update manifest labelled the macOS build `darwin-universal`**, a key
