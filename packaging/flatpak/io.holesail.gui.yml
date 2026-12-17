@@ -163,7 +163,13 @@ modules:
       - tar -xf node_modules.tar -C /app/lib/holesail-gui/
       - install -Dm755 holesail-gui /app/bin/holesail-gui
       - install -Dm644 holesail-gui.desktop /app/share/applications/io.holesail.gui.desktop
-      - install -Dm644 128x128.png /app/share/icons/hicolor/128x128/apps/io.holesail.gui.png
+      # Every size the theme can ask for (the panel asks for 22px; a lone
+      # 128px entry makes it downscale and the title-bar icon reads as blur).
+      - |
+        for s in 16 20 22 24 32 48 64 96 128; do
+          install -Dm644 "${s}x${s}.png" "/app/share/icons/hicolor/${s}x${s}/apps/io.holesail.gui.png"
+        done
+        install -Dm644 128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.holesail.gui.png
       # The .desktop Tauri bundles asks for Icon=holesail-gui, but the icon is
       # installed under the app id (Flatpak convention), so the name resolved to
       # nothing and every menu showed a generic icon. Retarget the entry rather
@@ -184,4 +190,22 @@ modules:
       - type: file
         path: ../arch/holesail-gui.desktop
       - type: file
+        path: ../../src-tauri/icons/16x16.png
+      - type: file
+        path: ../../src-tauri/icons/20x20.png
+      - type: file
+        path: ../../src-tauri/icons/22x22.png
+      - type: file
+        path: ../../src-tauri/icons/24x24.png
+      - type: file
+        path: ../../src-tauri/icons/32x32.png
+      - type: file
+        path: ../../src-tauri/icons/48x48.png
+      - type: file
+        path: ../../src-tauri/icons/64x64.png
+      - type: file
+        path: ../../src-tauri/icons/96x96.png
+      - type: file
         path: ../../src-tauri/icons/128x128.png
+      - type: file
+        path: ../../src-tauri/icons/128x128@2x.png

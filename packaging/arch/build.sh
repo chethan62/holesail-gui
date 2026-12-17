@@ -24,7 +24,8 @@ echo "==> copying release binary + resources"
 cp "$REPO_ROOT/src-tauri/target/release/holesail-gui" ./holesail-gui-bin
 rm -f ./resources.tar.zst
 (cd "$REPO_ROOT/dist-resources" && tar --zstd -cf "$OLDPWD/resources.tar.zst" service-worker.js worker node_modules bare)
-cp "$REPO_ROOT/src-tauri/icons/128x128.png" ./holesail-gui.png
+cp "$REPO_ROOT/src-tauri/icons/128x128@2x.png" ./holesail-gui.png
+mkdir -p icons && cp "$REPO_ROOT"/src-tauri/icons/{16x16,20x20,22x22,24x24,32x32,48x48,64x64,96x96,128x128,128x128@2x}.png icons/
 
 echo "==> running makepkg"
 makepkg -f

@@ -21,8 +21,18 @@ source=(
   'wrapper.sh'
   'holesail-gui.desktop'
   'holesail-gui.png'
+  'icons/16x16.png'
+  'icons/20x20.png'
+  'icons/22x22.png'
+  'icons/24x24.png'
+  'icons/32x32.png'
+  'icons/48x48.png'
+  'icons/64x64.png'
+  'icons/96x96.png'
+  'icons/128x128.png'
+  'icons/128x128@2x.png'
 )
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   # binary + worker + node_modules live together; resource_dir = exe dir
@@ -35,5 +45,10 @@ package() {
 
   # desktop entry + icon
   install -Dm644 "$srcdir/holesail-gui.desktop" "$pkgdir/usr/share/applications/holesail-gui.desktop"
-  install -Dm644 "$srcdir/holesail-gui.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/holesail-gui.png"
+  for s in 16 20 22 24 32 48 64 96 128; do
+    install -Dm644 "$srcdir/icons/${s}x${s}.png" \
+      "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/holesail-gui.png"
+  done
+  install -Dm644 "$srcdir/icons/128x128@2x.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/holesail-gui.png"
 }

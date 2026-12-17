@@ -40,8 +40,7 @@ APPIMAGE="$(ls -1t "$BUNDLE_DIR"/holesail-gui_*.AppImage 2>/dev/null | head -1 |
   exit 1
 }
 
-mkdir -p "$APP_DIR" "$HOME/.local/share/applications" \
-  "$HOME/.local/share/icons/hicolor/128x128/apps"
+mkdir -p "$APP_DIR" "$HOME/.local/share/applications"
 
 if ! cp "$APPIMAGE" "$APP_DIR/$APPIMAGE_NAME" 2>/tmp/hgui-install-err; then
   if grep -q 'Text file busy' /tmp/hgui-install-err; then
@@ -56,9 +55,15 @@ rm -f /tmp/hgui-install-err
 
 cp "$REPO/packaging/appimage/launch.sh" "$APP_DIR/launch.sh"
 chmod +x "$APP_DIR/launch.sh"
-cp "$REPO/src-tauri/icons/128x128.png" "$APP_DIR/holesail-gui.png"
-cp "$REPO/src-tauri/icons/128x128.png" \
-  "$HOME/.local/share/icons/hicolor/128x128/apps/holesail-gui.png"
+cp "$REPO/src-tauri/icons/128x128@2x.png" "$APP_DIR/holesail-gui.png"
+# Every size the theme can ask for: the panel wants 22px, and a lone 128px entry
+# makes it downscale — the title-bar icon then reads as a blurry blob.
+for s in 16 20 22 24 32 48 64 96 128; do
+  install -Dm644 "$REPO/src-tauri/icons/${s}x${s}.png" \
+    "$HOME/.local/share/icons/hicolor/${s}x${s}/apps/holesail-gui.png"
+done
+install -Dm644 "$REPO/src-tauri/icons/128x128@2x.png" \
+  "$HOME/.local/share/icons/hicolor/256x256/apps/holesail-gui.png"
 
 # One-time migration from the OLD launcher's unconditional XDG redirect
 # ($APP_DIR/.local/config/io.holesail.gui) to the default XDG location —
