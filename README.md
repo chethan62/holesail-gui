@@ -484,7 +484,22 @@ arrives on the device — in both directions.
 
 ## Changelog
 
-<details id="v0.15.10" open>
+<details id="v0.15.11" open>
+<summary><b>v0.15.11</b> — a sharp icon at every size the desktop asks for</summary>
+
+- **Every installer now ships the full icon family** (16/20/22/24/32/48/64/96/
+  128 plus 256): the panel asks the icon theme for 22 px, and with only
+  32/128/256 available KDE downscaled 32 to fit — so the window's title-bar
+  icon read as a blurry blob next to the crisp logo in the header. That gap
+  was in the deb, AppImage, Flatpak and Arch payloads and in the install
+  script; all of them now install the same set, and the CI icon check compares
+  every size against `src-tauri/icons`.
+- No behaviour change: the app is the same build as 0.15.10 with the icon set
+  it should have had.
+
+</details>
+
+<details id="v0.15.10">
 <summary><b>v0.15.10</b> — releases verify themselves before they count</summary>
 
 - **The release job now checks its own output.** After publishing, it installs
